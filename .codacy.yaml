@@ -1,0 +1,7 @@
+---
+# Keep Codacy focused on the shipped library code: the lockfile is
+# machine-generated, and pytest test code legitimately uses bare asserts.
+exclude_paths:
+  - "uv.lock"
+  - "coverage.xml"
+  - "tests/**"

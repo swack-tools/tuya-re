@@ -1,0 +1,67 @@
+"""Tuya BLE protocol constants. Values verified against ha_tuya_ble."""
+
+from enum import IntEnum
+
+SERVICE_UUID = "0000a201-0000-1000-8000-00805f9b34fb"
+CHARACTERISTIC_NOTIFY = "00002b10-0000-1000-8000-00805f9b34fb"
+CHARACTERISTIC_WRITE = "00002b11-0000-1000-8000-00805f9b34fb"
+MANUFACTURER_DATA_ID = 0x07D0
+GATT_MTU = 20
+RESPONSE_TIMEOUT = 10.0
+
+
+class Code(IntEnum):
+    SENDER_DEVICE_INFO = 0x0000
+    SENDER_PAIR = 0x0001
+    SENDER_DPS = 0x0002
+    SENDER_DEVICE_STATUS = 0x0003
+    RECEIVE_DP = 0x8001
+    RECEIVE_TIME_DP = 0x8003
+    RECEIVE_SIGN_DP = 0x8004
+    RECEIVE_SIGN_TIME_DP = 0x8005
+    RECEIVE_TIME1_REQ = 0x8011
+    RECEIVE_TIME2_REQ = 0x8012
+
+
+class DPType(IntEnum):
+    RAW = 0
+    BOOL = 1
+    VALUE = 2
+    STRING = 3
+    ENUM = 4
+    BITMAP = 5
+
+
+SECURITY_FLAG_LOGIN = 0x04
+SECURITY_FLAG_SESSION = 0x05
+
+# --- Tuya LAN (local network) protocol ---
+TUYA_TCP_PORT = 6668
+UDP_PORTS = (6666, 6667)
+PREFIX_55AA = 0x000055AA
+SUFFIX_55AA = 0x0000AA55
+UDP_KEY_SEED = b"yGAdlopoPVldABfn"
+VERSION_HEADER_33 = b"3.3" + 12 * b"\x00"  # 15 bytes
+
+
+class LanCommand(IntEnum):
+    SESS_KEY_NEG_START = 3
+    SESS_KEY_NEG_RESP = 4
+    SESS_KEY_NEG_FINISH = 5
+    CONTROL = 7
+    STATUS = 8
+    HEART_BEAT = 9
+    DP_QUERY = 0x0A
+    CONTROL_NEW = 0x0D
+    DP_QUERY_NEW = 0x10
+    UDP = 0x13
+
+
+HEADERLESS_CMDS = {
+    LanCommand.DP_QUERY,
+    LanCommand.DP_QUERY_NEW,
+    LanCommand.HEART_BEAT,
+    LanCommand.SESS_KEY_NEG_START,
+    LanCommand.SESS_KEY_NEG_RESP,
+    LanCommand.SESS_KEY_NEG_FINISH,
+}

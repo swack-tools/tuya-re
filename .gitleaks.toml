@@ -1,0 +1,15 @@
+# gitleaks config — see SECURITY.md.
+# Extends the default ruleset; allowlists the synthetic credentials used in
+# unit tests and in config.example.toml so real findings stand out.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic test credentials and documented placeholders"
+regexes = [
+  '''abcdef0123456789''',
+  '''testdevice0000000000\d\d''',
+  '''uuidTESTtest\d\d\d\d''',
+  '''YOUR_[A-Z_]+''',
+]
