@@ -1,3 +1,5 @@
+research/
+
 # Byte-compiled / optimized
 __pycache__/
 *.py[cod]
@@ -53,6 +55,7 @@ docs/superpowers/
 
 # Secrets — real device credentials, never commit
 config.toml
+config.toml.*
 config.yml
 config.yaml
 configir.yaml
@@ -61,3 +64,6 @@ tuya-raw.json
 snapshot.json
 *.snapshot.json
 tinytuya.json
+
+# vale styles cache
+.vale.d/

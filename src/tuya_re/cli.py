@@ -12,22 +12,27 @@ a device name, omitted (the configured default), or "all".
 import argparse
 import asyncio
 import logging
+import os
+import socket
+import subprocess
 import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from bleak.exc import BleakError
 
-from . import ble, gateway, lan_discovery, packet
+from . import ble, gateway, key_recovery, lan_discovery, packet
 from .config import (
-    Credentials,
     DEFAULT_PATH,
+    Credentials,
+    SwitchCredentials,
     load_fingerbots,
     load_gateway,
     load_ir_blasters,
     load_switches,
+    provenance_comment,
     select_devices,
-    SwitchCredentials,
+    write_switches,
 )
 from .const import DPType
 from .devices import dp_map_for
@@ -192,6 +197,136 @@ async def cmd_switch_toggle(args) -> int:
     return await _for_each_switch(args, act)
 
 
+def cmd_switch_key(args) -> int:
+    """Recover device_id + local_key from the LAN and print them."""
+    ip = args.ip or next((c.ip for c in _selected_switches(args) if c.ip), None)
+    if not ip:
+        print("no ip: pass one, or set ip in [switches.devices.*]", file=sys.stderr)
+        return 1
+    known = ""
+    try:
+        known = _selected_switches(args)[0].device_id
+    except (ValueError, IndexError):
+        pass
+    device = key_recovery.probe(ip, known)
+    for field in ("id", "uuid", "model", "version", "ip", "key"):
+        print(f"{field:<8}= {device.get(field, '')}")
+    if not device.get("key"):
+        print("no local_key recovered (no `7` field in TCP frames)", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_switch_watch(args) -> int:
+    """Print every Tuya device that broadcasts on the LAN within --timeout."""
+    devices = key_recovery.watch(timeout=args.timeout)
+    if not devices:
+        print("no Tuya devices broadcast in the window", file=sys.stderr)
+        return 1
+    for dev in devices:
+        print("id={id} uuid={uuid} ip={ip} version={version} key={key}".format(**dev))
+    return 0
+
+
+def _write_switches(config_path, devices: list[dict]) -> int:
+    """Merge `devices` into [switches] of config.toml; return how many changed."""
+    return write_switches(config_path, devices, provenance_comment())
+
+
+def cmd_switch_sync(args) -> int:
+    """Fill config.toml from the cloud token, then the LAN broadcasts."""
+    token = args.token or os.environ.get("TUYA_ACCESS_TOKEN") or ""
+    devices: list[dict] = []
+    if token:
+        try:
+            devices = key_recovery.cloud_devices(token)
+        except Exception as exc:  # noqa: BLE001 - report and fall through
+            print(f"cloud: {exc}", file=sys.stderr)
+    lan = key_recovery.watch(timeout=args.timeout)
+    merged = key_recovery.merge_devices(lan, devices)
+    if not merged:
+        print("nothing discovered", file=sys.stderr)
+        return 1
+    for dev in merged:
+        print(
+            "id={id} uuid={uuid} ip={ip} version={version} key={key}".format(
+                **{k: dev.get(k, "") for k in ("id", "uuid", "ip", "version", "key")}
+            )
+        )
+    changed = _write_switches(args.config, merged)
+    print(f"updated {changed} device block(s) in {args.config}")
+    return 0
+
+
+def _ask(prompt: str, default: str = "y") -> str:
+    """Read one answer, with a default for non-interactive runs."""
+    try:
+        answer = input(f"{prompt} [{default}]: ").strip()
+    except EOFError:
+        return default
+    return answer or default
+
+
+def _hostname_for(ip: str) -> str:
+    """Reverse-DNS name for *ip*, or "" when the resolver has nothing."""
+    try:
+        return socket.gethostbyaddr(ip)[0]
+    except (OSError, socket.gaierror):
+        return ""
+
+
+def _mac_for(ip: str) -> str:
+    """MAC for *ip* from the ARP cache, best effort."""
+    try:
+        out = subprocess.run(
+            ["arp", "-n", ip], capture_output=True, text=True, check=False
+        ).stdout
+    except OSError:
+        return ""
+    for token in out.replace("(", "").replace(")", "").split():
+        if ":" in token and len(token) == 17:
+            return token.lower()
+    return ""
+
+
+def cmd_switch_scan(args) -> int:
+    """Discover devices, then offer to write each one into config.toml."""
+    found = key_recovery.watch(timeout=args.timeout)
+    if not found:
+        print("no Tuya devices broadcast in the window", file=sys.stderr)
+        return 1
+    known: dict = {}
+    try:
+        known = load_switches(args.config).devices
+    except (FileNotFoundError, ValueError):
+        pass
+    for dev in found:
+        named = next((n for n, c in known.items() if c.device_id == dev["id"]), "")
+        dev["name"] = _ask(f"name for {dev['id']}", named or dev["id"][-6:])
+        host = _hostname_for(dev.get("ip", ""))
+        if host:
+            print(f"reverse dns: {host}")
+            if _ask("use this name as host", "y") == "y":
+                dev["host"] = host
+                dev["ip"] = ""
+            else:
+                mac = _mac_for(dev.get("ip", ""))
+                if _ask(f"bind ip {dev['ip']} (mac {mac or 'unknown'})", "y") == "y":
+                    dev["mac"] = mac
+                else:
+                    dev["ip"], dev["mac"] = "", mac
+        else:
+            mac = _mac_for(dev.get("ip", ""))
+            print(f"no reverse dns; mac {mac or 'unknown'}")
+            if _ask(f"bind ip {dev['ip']}", "y") == "y":
+                dev["mac"] = mac
+            else:
+                dev["ip"], dev["mac"] = "", mac
+        if _ask("add to config.toml", "y") == "y":
+            _write_switches(args.config, [dev])
+    return 0
+
+
 def _gateway_targets(args):
     gw_cfg = load_gateway(args.config)
     if gw_cfg is None:
@@ -303,6 +438,10 @@ _HANDLERS = {
     ("switch", "off"): cmd_switch_off,
     ("switch", "toggle"): cmd_switch_toggle,
     ("switch", "status"): cmd_switch_status,
+    ("switch", "key"): cmd_switch_key,
+    ("switch", "watch"): cmd_switch_watch,
+    ("switch", "sync"): cmd_switch_sync,
+    ("switch", "scan"): cmd_switch_scan,
     ("ir", "scan"): cmd_scan,
     ("ir", "status"): cmd_status,
     ("ir", "probe"): cmd_status,
@@ -380,6 +519,16 @@ def _add_switch_commands(sub) -> None:
     sub.add_parser("off", help="turn the switch off")
     sub.add_parser("toggle", help="toggle the switch")
     sub.add_parser("status", help="report the switch state")
+    key = sub.add_parser(
+        "key", help="recover device_id + local_key from LAN frames (no cloud)"
+    )
+    key.add_argument("ip", nargs="?", default=None, help="device LAN ip to probe")
+    sub.add_parser("watch", help="listen for device broadcasts and dump all their info")
+    sync = sub.add_parser(
+        "sync", help="fill config.toml from the cloud token and LAN broadcasts"
+    )
+    sync.add_argument("--token", default=None, help="Tuya cloud access_token")
+    sub.add_parser("scan", help="discover devices and offer to add each to config.toml")
 
 
 def _add_ir_dp_flags(parser: argparse.ArgumentParser) -> None:
@@ -436,7 +585,10 @@ def _dispatch(args) -> None:
     )
     handler = _HANDLERS[(args.group, args.command)]
     try:
-        sys.exit(asyncio.run(handler(args)))
+        result = handler(args)
+        if asyncio.iscoroutine(result):
+            result = asyncio.run(result)
+        sys.exit(result)
     except (FileNotFoundError, ValueError, NotImplementedError) as exc:
         # config-level errors (missing file, unknown --device) abort the run
         print(f"error: {exc}", file=sys.stderr)

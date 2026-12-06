@@ -152,8 +152,8 @@ def decode_payload(key: bytes, payload: bytes, version: str = "3.3") -> dict:
             dec = dec[15:]
         try:
             return json.loads(dec)
-        except Exception as e:
-            raise LanFrameError(f"json decode error: {e}")
+        except (ValueError, UnicodeDecodeError) as e:
+            raise LanFrameError(f"json decode error: {e}") from e
     else:
         return decode_v33_payload(key, payload)
 

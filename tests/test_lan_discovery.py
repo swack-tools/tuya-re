@@ -1,8 +1,10 @@
 import hashlib
 import json
 
-from tuya_re import crypto, lan_discovery as disc, lan_protocol as lp
-from tuya_re.const import LanCommand, UDP_KEY_SEED
+from tuya_re import crypto
+from tuya_re import lan_discovery as disc
+from tuya_re import lan_protocol as lp
+from tuya_re.const import UDP_KEY_SEED, LanCommand
 
 UDP_KEY = hashlib.md5(UDP_KEY_SEED).digest()
 

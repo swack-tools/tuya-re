@@ -3,7 +3,7 @@
 import pytest
 
 from tuya_re import packet
-from tuya_re.const import Code, SECURITY_FLAG_LOGIN
+from tuya_re.const import SECURITY_FLAG_LOGIN, Code
 
 
 def test_varint_roundtrip():

@@ -11,7 +11,9 @@ from tuya_re.config import (
     load_gateway,
     load_ir_blasters,
     load_switches,
+    provenance_comment,
     select_devices,
+    write_switches,
 )
 
 FULL = textwrap.dedent("""
@@ -173,3 +175,85 @@ def test_load_gateway_absent_returns_none(tmp_path):
     p = tmp_path / "config.toml"
     p.write_text("[fingerbots]\n")
     assert load_gateway(p) is None
+
+
+# --- writing -------------------------------------------------------------
+
+
+def test_provenance_comment_shape():
+    line = provenance_comment()
+    assert line.startswith("created by tuya-re at ")
+    assert " on host " in line
+    assert "Z" in line  # UTC marker
+
+
+def test_write_switches_creates_missing_file(tmp_path):
+    p = tmp_path / "config.toml"
+    changed = write_switches(
+        p,
+        [
+            {
+                "id": "dev1",
+                "local_key": "abcdef0123456789",
+                "ip": "192.0.2.5",
+                "version": "3.4",
+            }
+        ],
+        provenance_comment(),
+    )
+    assert changed == 1
+    text = p.read_text()
+    assert text.startswith("# created by tuya-re at ")
+    assert "[switches.devices.dev1]" in text
+    assert 'local_key = "abcdef0123456789"' in text
+    cfg = load_switches(p)
+    assert cfg.default == "dev1"
+    assert cfg.devices["dev1"].ip == "192.0.2.5"
+
+
+def test_write_switches_keeps_existing_values(tmp_path):
+    p = tmp_path / "config.toml"
+    p.write_text(
+        '[switches]\ndefault = "plug"\n'
+        "[switches.devices.plug]\n"
+        'device_id = "dev1"\nlocal_key = "OLDKEYoldkey0123"\n'
+    )
+    write_switches(p, [{"id": "dev1", "local_key": "NEWKEYnewkey0123"}], "gen")
+    entry = load_switches(p).devices["plug"]
+    assert entry.local_key == "OLDKEYoldkey0123"  # existing wins
+    assert entry.version is None
+
+
+def test_write_switches_comments_each_touched_block(tmp_path):
+    p = tmp_path / "config.toml"
+    write_switches(p, [{"id": "a", "ip": "192.0.2.1"}], "gen 1")
+    write_switches(p, [{"id": "b", "ip": "192.0.2.2"}], "gen 2")
+    text = p.read_text()
+    assert "# gen 2" in text  # newest header wins
+    assert "[switches.devices.a]" in text and "[switches.devices.b]" in text
+    assert len(load_switches(p).devices) == 2
+
+
+def test_write_switches_accepts_host_and_mac(tmp_path):
+    p = tmp_path / "config.toml"
+    write_switches(
+        p,
+        [
+            {
+                "id": "dev9",
+                "host": "powerswitch1.lan",
+                "mac": "dc:16:85:60:08:48",
+                "local_key": "abcdef0123456789",
+            }
+        ],
+        "gen",
+    )
+    text = p.read_text()
+    assert 'host = "powerswitch1.lan"' in text
+    assert 'mac = "dc:16:85:60:08:48"' in text
+    assert "ip =" not in text  # host replaces ip
+
+
+def test_write_switches_ignores_devices_without_id(tmp_path):
+    p = tmp_path / "config.toml"
+    assert write_switches(p, [{"ip": "192.0.2.9"}], "gen") == 0

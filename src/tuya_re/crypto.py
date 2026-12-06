@@ -5,7 +5,8 @@ import zlib
 
 # pycryptodome, not the abandoned pycrypto (same import namespace)
 from Crypto.Cipher import AES  # nosec B413
-from Crypto.Util.Padding import pad as _pad, unpad  # nosec B413
+from Crypto.Util.Padding import pad as _pad  # nosec B413
+from Crypto.Util.Padding import unpad
 
 
 def crc16(data: bytes) -> int:
