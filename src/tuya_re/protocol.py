@@ -9,11 +9,11 @@ from struct import pack
 from . import crypto, packet
 from .config import Credentials
 from .const import (
-    Code,
-    DPType,
     RESPONSE_TIMEOUT,
     SECURITY_FLAG_LOGIN,
     SECURITY_FLAG_SESSION,
+    Code,
+    DPType,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -89,7 +89,7 @@ class Session:
         await self._write(seq, 0, code, payload)
         try:
             return await asyncio.wait_for(future, self._timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             raise TimeoutError(
                 f"no response to {code.name} within {self._timeout}s"
             ) from None

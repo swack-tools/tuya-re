@@ -5,7 +5,8 @@ import struct
 
 import pytest
 
-from tuya_re import crypto, lan_protocol as lp
+from tuya_re import crypto
+from tuya_re import lan_protocol as lp
 from tuya_re.const import LanCommand
 from tuya_re.lan_session import LanSwitch
 

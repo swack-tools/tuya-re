@@ -8,7 +8,7 @@ import struct
 import time
 
 from . import crypto, lan_protocol
-from .const import LanCommand, TUYA_TCP_PORT
+from .const import TUYA_TCP_PORT, LanCommand
 from .lan_protocol import LanFrameError
 
 _log = logging.getLogger(__name__)

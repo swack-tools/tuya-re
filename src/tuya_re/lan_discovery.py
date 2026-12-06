@@ -49,8 +49,8 @@ async def discover(
                 return
             try:
                 info = decode_broadcast(data)
-            except Exception:  # ignore foreign/garbage datagrams
-                return
+            except (ValueError, UnicodeDecodeError, lan_protocol.LanFrameError):
+                return  # ignore foreign/garbage datagrams
             if info.get("gwId") == device_id and not found.done():
                 ip = info.get("ip")
                 version = str(info.get("version", "3.3"))
@@ -70,7 +70,7 @@ async def discover(
         transports.append(transport)
     try:
         return await asyncio.wait_for(found, timeout)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         raise TimeoutError(
             f"device {device_id} not seen on UDP {ports} within {timeout}s; "
             "is it powered on and on this LAN? You can set a static ip in "

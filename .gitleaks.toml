@@ -12,4 +12,5 @@ regexes = [
   '''testdevice0000000000\d\d''',
   '''uuidTESTtest\d\d\d\d''',
   '''YOUR_[A-Z_]+''',
+  '''(OLDKEYoldkey|NEWKEYnewkey)0123''',
 ]

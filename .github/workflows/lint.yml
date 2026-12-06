@@ -1,7 +1,7 @@
 name: Lint
 
-# Ruff lint + format checks on Python 3.14, driven by uv. Triggers on every
-# commit reaching main and on PRs.
+# Ruff lint + format checks on Python 3.14, plus vale prose checks, driven by uv.
+# Triggers on every commit reaching main and on PRs.
 on:
   push:
     branches: [main]
@@ -33,3 +33,31 @@ jobs:
 
       - name: Format check
         run: uv run ruff format --check src tests
+
+      - name: Tests
+        run: uv run pytest tests -q
+
+  prose:
+    name: vale (Google style)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install vale
+        run: |
+          set -e
+          curl -sL -o /tmp/vale.zip https://github.com/errata-ai/vale/releases/latest/download/vale_Linux_x86_64.zip
+          unzip -q -o /tmp/vale.zip -d /tmp && sudo mv /tmp/vale /usr/local/bin/vale
+
+      - name: Fetch the Google style
+        run: |
+          set -e
+          curl -sL -o /tmp/google.zip https://github.com/errata-ai/Google/archive/refs/heads/main.zip
+          unzip -q -o /tmp/google.zip -d /tmp
+          mkdir -p .vale.d
+          rm -rf .vale.d/Google
+          mv /tmp/Google-main/Google .vale.d/Google
+
+      - name: Lint prose
+        run: vale --glob='*.md' .

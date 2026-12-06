@@ -69,7 +69,7 @@ async def find_device(creds: Credentials, timeout: float = 10.0) -> BLEDevice:
     async with scanner:
         try:
             await asyncio.wait_for(found.wait(), timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             pass
     if target:
         return target[0]

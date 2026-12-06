@@ -6,7 +6,7 @@ import pytest
 
 from tuya_re import crypto, packet
 from tuya_re.config import Credentials
-from tuya_re.const import Code, DPType, SECURITY_FLAG_LOGIN, SECURITY_FLAG_SESSION
+from tuya_re.const import SECURITY_FLAG_LOGIN, SECURITY_FLAG_SESSION, Code, DPType
 from tuya_re.ir import IRBlaster
 from tuya_re.protocol import Session
 

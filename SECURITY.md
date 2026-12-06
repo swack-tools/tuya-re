@@ -6,9 +6,9 @@
 |---|---|---|
 | `local_key` (per device) | **Secret** | The AES key material for the BLE and LAN sessions. Anyone holding it (within radio/LAN range of the device) can control it. |
 | `local_key` (gateway) | **Secret** | One key authorizes **every sub-device behind the gateway**, so treat it as the most sensitive value in the file. |
-| `device_id`, `uuid`, `node_id` | Private identifier | Permanently identify your specific unit. Useless for control without a `local_key`, but there is no reason to publish them — and unlike a key, they can never be rotated. |
-| `product_id` | Public | Shared by every unit of a model (for example, `mknd4lci` is *all* Finger Robot 2s), so it identifies the product, not you. |
-| Tuya IoT **Access ID / Secret** | **Secret** | Cloud API credentials used for the one-time `local_key` pull (API Explorer or `tinytuya wizard`). They are never needed at runtime — don't store them in this repo at all. |
+| `device_id`, `uuid`, `node_id` | Private identifier | Permanently identify your specific unit. Useless for control without a `local_key`, but there is no reason to publish them: and unlike a key, they can never be rotated. |
+| `product_id` | Public | Shared by every unit of a model (for example, `mknd4lci` is *all* Finger Robot 2 s), so it identifies the product, not you. |
+| Tuya IoT **Access ID / Secret** | **Secret** | Cloud API credentials used for the one-time `local_key` pull (API Explorer or `tinytuya wizard`). They are never needed at runtime: don't store them in this repo at all. |
 
 ## Where secrets live
 
@@ -27,7 +27,7 @@ Rules:
   `uuidTESTtest0000`, `abcdef0123456789`).
 - Files produced by credential-pulling tools (such as `tinytuya wizard`'s
   `devices.json`, `tuya-raw.json`, `snapshot.json`, `tinytuya.json`) contain
-  secrets — keep them out of the repo and delete them once `config.toml` is
+  secrets: keep them out of the repo and delete them once `config.toml` is
   populated. `.gitignore` covers the known names.
 
 ## Rotation
@@ -56,5 +56,5 @@ stand out.
 ## Reporting
 
 If you believe you've found a security issue in the protocol implementations,
-open a GitHub issue — nothing here touches infrastructure beyond your own LAN
+open a GitHub issue: nothing here touches infrastructure beyond your own LAN
 and your own devices.
